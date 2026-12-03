@@ -731,7 +731,7 @@ const ShapeCastWheel: ForwardRefComponent<ShapeCastWheelProps, THREE.Group> = /*
         // Early exit if no contact, no need to compute friction
         if (!rayHitBody.current) {
             wheelSupportForceMag.current = wheelMass * gravityMag
-            effectiveInertia.current = wheelInertia + (wheelSupportForceMag.current / gravityMag) * rayShapeR * rayShapeR;
+            effectiveInertia.current = wheelInertia + wheelMass * rayShapeR * rayShapeR;
             lngSlipRatio.current = 0
             latSlipRatio.current = 0
             slipStrength.current = 0
@@ -739,11 +739,12 @@ const ShapeCastWheel: ForwardRefComponent<ShapeCastWheelProps, THREE.Group> = /*
         }
 
         // Compute wheel support force magnitude from floating impulse
-        const floatingImpMag = Math.max(floatingImpulse.current.dot(rayHitPointNormal.current), 0)
-        wheelSupportForceMag.current = floatingImpMag / world.timestep
+        const floatingImpMag = world.timestep > 0 ? Math.max(floatingImpulse.current.dot(rayHitPointNormal.current), 0) : 0
+        wheelSupportForceMag.current = world.timestep > 0 ? floatingImpMag / world.timestep : 0
+        const supportMass = gravityMag > 1e-6 ? wheelSupportForceMag.current / gravityMag : 0
 
         // Based on the support force, compute the effective inertia of the wheel
-        effectiveInertia.current = wheelInertia + (wheelSupportForceMag.current / gravityMag) * rayShapeR * rayShapeR;
+        effectiveInertia.current = wheelInertia + supportMass * rayShapeR * rayShapeR;
 
         // Retrieve longitudinal and lateral axis on the contact plane
         lngAxis.current.copy(rayFWDAxis.current).projectOnPlane(rayHitPointNormal.current).normalize()
@@ -778,10 +779,12 @@ const ShapeCastWheel: ForwardRefComponent<ShapeCastWheelProps, THREE.Group> = /*
 
         // Compute desired longitudinal and lateral friction impulse based on slip and speed
         desiredLngImpulse.current = slipDiff * effectiveInertia.current / (rayShapeR * rayShapeR)
-        desiredLatImpulse.current = latContactVel * (wheelSupportForceMag.current / gravityMag)
+        desiredLatImpulse.current = latContactVel * supportMass
 
         // Clamp the desired friction impulse within the friction ellipse
-        const ellipseUsage = Math.sqrt(desiredLngImpulse.current / maxLngImp * desiredLngImpulse.current / maxLngImp + desiredLatImpulse.current / maxLatImp * desiredLatImpulse.current / maxLatImp);
+        const lngRatio = maxLngImp > 0 ? desiredLngImpulse.current / maxLngImp : (desiredLngImpulse.current !== 0 ? Infinity : 0)
+        const latRatio = maxLatImp > 0 ? desiredLatImpulse.current / maxLatImp : (desiredLatImpulse.current !== 0 ? Infinity : 0)
+        const ellipseUsage = Math.hypot(lngRatio, latRatio);
         if (ellipseUsage > 1.0) {
             desiredLngImpulse.current /= ellipseUsage;
             desiredLatImpulse.current /= ellipseUsage;
