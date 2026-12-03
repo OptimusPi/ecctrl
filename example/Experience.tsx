@@ -8,6 +8,10 @@ import { useCustomGravity } from "../src/gravity";
 import { TimeControl } from "../src/time";
 import EcctrlWrapper from "./EcctrlWrapper";
 import { TestMap } from "./map/TestMap";
+import { SpeedwayMap } from "./map/SpeedwayMap";
+
+const FLAT_GRAVITY = new THREE.Vector3(0, -9.81, 0);
+import * as THREE from "three";
 
 export default function Experience() {
   /**
@@ -39,9 +43,13 @@ export default function Experience() {
    * Debug settings
    */
   const timeScale = useRef(1)
-  const [{ pausedPhysics, physicsDebug, physicsGravity }, setWorldSettings] = useControls(
+  const [{ activeMap, pausedPhysics, physicsDebug, physicsGravity }, setWorldSettings] = useControls(
     "World Settings",
     () => ({
+      activeMap: {
+        value: "Mile High Speedway" as "Mile High Speedway" | "Ecctrl TestMap",
+        options: ["Mile High Speedway", "Ecctrl TestMap"] as const,
+      },
       physicsDebug: false,
       pausedPhysics: true,
       physicsGravity: { value: [0, 0, 0] },
@@ -55,6 +63,14 @@ export default function Experience() {
     }),
     { collapsed: true }
   );
+
+  useEffect(() => {
+    if (activeMap === "Mile High Speedway") {
+      setGravityField(() => FLAT_GRAVITY);
+    } else {
+      setGravityField(gravityField);
+    }
+  }, [activeMap, gravityField, setGravityField]);
 
   /**
    * Delay physics activate
@@ -83,8 +99,12 @@ export default function Experience() {
           <EcctrlWrapper paused={pausedPhysics} timeScale={timeScale} />
         </KeyboardControls>
 
-        {/* Testing map */}
-        <TestMap name="TestMapGroup" paused={pausedPhysics} timeScale={timeScale} />
+        {/* Active map */}
+        {activeMap === "Mile High Speedway" ? (
+          <SpeedwayMap name="TestMapGroup" />
+        ) : (
+          <TestMap name="TestMapGroup" paused={pausedPhysics} timeScale={timeScale} />
+        )}
       </Physics>
     </>
   );

@@ -51,10 +51,10 @@ root.render(
     <Canvas
       shadows={{ type: THREE.PCFShadowMap }}
       camera={{
-        fov: 75,
+        fov: 65,
         near: 0.1,
-        far: 1000,
-        position: [0, 0, -4],
+        far: 9000,
+        position: [-6, 2.2, 0],
       }}
     >
       <Suspense fallback={null}>

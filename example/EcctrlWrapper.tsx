@@ -34,12 +34,12 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
     const setVehicleAccessTarget = useControlStore(state => state.setVehicleAccessTarget);
 
     /**
-     * Ecctrl controller preset
+     * Ecctrl controller preset (Start/Finish Grid on Mile High Speedway frontstretch, facing +X Turn 1)
      */
     const ecctrlRef = useRef<EcctrlHandle | null>(null);
-    const ecctrlInitPosition = useMemo(() => new THREE.Vector3(0, 3, -60), [])
+    const ecctrlInitPosition = useMemo(() => new THREE.Vector3(-16, 2.5, 336.5), [])
     const [respawnPos, setRespawnPos] = useState(ecctrlInitPosition)
-    const [respawnRot, setRespawnRot] = useState(new THREE.Euler(0, 0, 0))
+    const [respawnRot, setRespawnRot] = useState(new THREE.Euler(0, Math.PI / 2, 0))
 
     /**
      * Ecctrl vehicle controller preset
@@ -47,18 +47,18 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
     // Vehicle 1
     const vehicle1Ref = useRef<EcctrlVehicleHandle | null>(null);
     const ableToAccessVehicle1 = useRef(false)
-    const vehicle1InitPosition = useMemo(() => new THREE.Vector3(5, 2, -60), [])
-    const vehicle1InitRotation = useMemo(() => new THREE.Vector3(0, 0, 0), [])
-    // Vehicle 2
+    const vehicle1InitPosition = useMemo(() => new THREE.Vector3(-12, 2.6, 346.5), [])
+    const vehicle1InitRotation = useMemo(() => new THREE.Vector3(0, Math.PI / 2, 0), [])
+    // Vehicle 2: 1998 Crown Victoria P71 on Pole Position under Start/Finish Gantry
     const vehicle2Ref = useRef<EcctrlVehicleHandle | null>(null);
     const ableToAccessVehicle2 = useRef(false)
-    const vehicle2InitPosition = useMemo(() => new THREE.Vector3(-5, 2, -60), [])
-    const vehicle2InitRotation = useMemo(() => new THREE.Vector3(0, 0, 0), [])
+    const vehicle2InitPosition = useMemo(() => new THREE.Vector3(-12, 2.4, 339.5), [])
+    const vehicle2InitRotation = useMemo(() => new THREE.Vector3(0, Math.PI / 2, 0), [])
     // Vehicle 3
     const vehicle3Ref = useRef<EcctrlVehicleHandle | null>(null);
     const ableToAccessVehicle3 = useRef(false)
-    const vehicle3InitPosition = useMemo(() => new THREE.Vector3(0, 3, -55), [])
-    const vehicle3InitRotation = useMemo(() => new THREE.Vector3(0, Math.PI, 0), [])
+    const vehicle3InitPosition = useMemo(() => new THREE.Vector3(-22, 3.2, 330), [])
+    const vehicle3InitRotation = useMemo(() => new THREE.Vector3(0, Math.PI / 2, 0), [])
 
     const updateVehicleAccessTarget = useCallback(() => {
         if (activeController !== "ecctrl") {
@@ -69,7 +69,7 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
         if (ableToAccessVehicle1.current) {
             setVehicleAccessTarget({ controller: "vehicle1", label: "Vehicle 1" });
         } else if (ableToAccessVehicle2.current) {
-            setVehicleAccessTarget({ controller: "vehicle2", label: "Vehicle 2" });
+            setVehicleAccessTarget({ controller: "vehicle2", label: "98 Crown Vic" });
         } else if (ableToAccessVehicle3.current) {
             setVehicleAccessTarget({ controller: "vehicle3", label: "Drone" });
         } else {
@@ -84,6 +84,29 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
      */
     const vehicleModels = useGLTF('/vehicles.glb') as unknown as GLTFResult
     vehicleModels.materials.GridTexture.side = THREE.FrontSide;
+    const crownVicGltf = useGLTF('/crown_vic_98.glb')
+    const { crownVicBody, crownVicWheels } = useMemo(() => {
+        const enableShadows = (root: THREE.Object3D) => {
+            root.traverse((o) => {
+                if ((o as THREE.Mesh).isMesh) {
+                    o.castShadow = true;
+                    o.receiveShadow = false;
+                }
+            });
+            return root;
+        };
+        const bodySrc = crownVicGltf.scene.getObjectByName("CrownVicBody")!;
+        const wheelSrc = crownVicGltf.scene.getObjectByName("CrownVicWheel")!;
+        return {
+            crownVicBody: enableShadows(bodySrc.clone(true)),
+            crownVicWheels: [
+                enableShadows(wheelSrc.clone(true)),
+                enableShadows(wheelSrc.clone(true)),
+                enableShadows(wheelSrc.clone(true)),
+                enableShadows(wheelSrc.clone(true)),
+            ] as const,
+        };
+    }, [crownVicGltf.scene]);
 
     /**
      * Character exit transform calculation function
@@ -179,7 +202,16 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
         const testMapGroup = scene.getObjectByName("TestMapGroup")
         if (!testMapGroup) return
         const meshes: THREE.Mesh[] = []
-        testMapGroup.traverse((obj) => { if ((obj as THREE.Mesh).isMesh && !(obj as any).isInstancedMesh && !((obj as any).name === "logo")) meshes.push(obj as THREE.Mesh) })
+        testMapGroup.traverse((obj) => {
+            if (
+                (obj as THREE.Mesh).isMesh &&
+                !(obj as any).isInstancedMesh &&
+                obj.name !== "logo" &&
+                !obj.userData?.noCameraCollide
+            ) {
+                meshes.push(obj as THREE.Mesh)
+            }
+        })
         cameraCollisionMeshes.current = meshes
     }, [scene])
 
@@ -390,9 +422,18 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
         "Vehicle 1 Body Settings",
         {
             Flip: button(() => {
-                if (!vehicle1Ref.current) return
-                const rotZ180 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
-                vehicle1Ref.current.body.setRotation(vehicle1Ref.current.currQuat.multiply(rotZ180), true);
+                const v = vehicle1Ref.current
+                if (!v) return
+                const r = v.body.rotation()
+                const t = v.body.translation()
+                const up = v.upAxis.lengthSq() > 0 ? v.upAxis : new THREE.Vector3(0, 1, 0)
+                const q = new THREE.Quaternion(r.x, r.y, r.z, r.w)
+                const bodyY = new THREE.Vector3(0, 1, 0).applyQuaternion(q)
+                const upright = bodyY.dot(up) < -0.999
+                    ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1).applyQuaternion(q), Math.PI)
+                    : new THREE.Quaternion().setFromUnitVectors(bodyY, up)
+                v.body.setTranslation({ x: t.x + up.x * 0.5, y: t.y + up.y * 0.5, z: t.z + up.z * 0.5 }, true)
+                v.body.setRotation(upright.multiply(q), true)
             }),
             enable: true,
             canSleep: true,
@@ -495,9 +536,14 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
         "Vehicle 2 Body Settings",
         {
             Flip: button(() => {
-                if (!vehicle2Ref.current) return
-                const rotZ180 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
-                vehicle2Ref.current.body.setRotation(vehicle2Ref.current.currQuat.multiply(rotZ180), true);
+                const v = vehicle2Ref.current
+                if (!v) return
+                const r = v.body.rotation()
+                const t = v.body.translation()
+                const up = v.upAxis.lengthSq() > 0 ? v.upAxis : new THREE.Vector3(0, 1, 0)
+                const rotZ180 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI)
+                v.body.setTranslation({ x: t.x + up.x * 0.01, y: t.y + up.y * 0.01, z: t.z + up.z * 0.01 }, true)
+                v.body.setRotation(new THREE.Quaternion(r.x, r.y, r.z, r.w).multiply(rotZ180), true)
             }),
             enable: true,
             canSleep: true,
@@ -539,13 +585,13 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
         "Vehicle 2 Wheel Settings",
         {
             Layout: folder({
-                offset: { value: { x: 0.85, y: 0, z: 1.5 }, step: 0.01 },
+                offset: { value: { x: 0.81, y: 0, z: 1.455 }, step: 0.01 },
             }, { collapsed: true }),
             ShapeCast: folder({
                 groundDetection: { value: "shapeCast" as "shapeCast" | "rayCast", options: ["shapeCast", "rayCast"] as const },
-                rayShapeR: { value: 0.5, step: 0.01, min: 0, max: 2 },
-                rayShapeH: { value: 0.15, step: 0.01, min: 0, max: 2 },
-                rayLength: { value: 0.5, step: 0.01 },
+                rayShapeR: { value: 0.34, step: 0.01, min: 0, max: 2 },
+                rayShapeH: { value: 0.115, step: 0.01, min: 0, max: 2 },
+                rayLength: { value: 0.36, step: 0.01 },
                 springK: { value: 25000, step: 100, min: 0, max: 100000 },
                 dampingC: { value: 3200, step: 100, min: 0, max: 20000 },
             }, { collapsed: true }),
@@ -585,12 +631,12 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
                 showWheelModel: true,
                 wheelModelDensity: { value: 100, step: 1, min: 0, max: 500 },
                 wheelModelUpdate: true,
-                wheelModelRadius: { value: 0.5, step: 0.01, min: 0.1, max: 2 },
+                wheelModelRadius: { value: 0.34, step: 0.01, min: 0.1, max: 2 },
                 wheelModelLerpPosRate: { value: 10, step: 0.1, min: 0, max: 50 },
                 wheelModelReversRotation: false,
             }, { collapsed: true }),
             Debugger: folder({
-                debug: true,
+                debug: false,
                 debuggerArrowScale: { value: 0.02, step: 0.001, min: 0, max: 1 },
             }, { collapsed: true }),
         }, { collapsed: true }
@@ -601,9 +647,14 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
         "Vehicle 3 Body Settings",
         {
             Flip: button(() => {
-                if (!vehicle3Ref.current) return
-                const rotZ180 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
-                vehicle3Ref.current.body.setRotation(vehicle3Ref.current.currQuat.multiply(rotZ180), true);
+                const v = vehicle3Ref.current
+                if (!v) return
+                const r = v.body.rotation()
+                const t = v.body.translation()
+                const up = v.upAxis.lengthSq() > 0 ? v.upAxis : new THREE.Vector3(0, 1, 0)
+                const rotZ180 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI)
+                v.body.setTranslation({ x: t.x + up.x * 0.01, y: t.y + up.y * 0.01, z: t.z + up.z * 0.01 }, true)
+                v.body.setRotation(new THREE.Quaternion(r.x, r.y, r.z, r.w).multiply(rotZ180), true)
             }),
             enable: true,
             canSleep: true,
@@ -930,36 +981,33 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
                 />
             </EcctrlVehicle >
 
-            {/* Vehicle 2 */}
+            {/* Vehicle 2: 1998 Crown Victoria P71 */}
             < EcctrlVehicle ref={vehicle2Ref} {...EcctrlVehicle2Settings} carConfig={EcctrlVehicle2CarConfig} enable={!paused && EcctrlVehicle2Settings.enable} >
                 {/* Body collider */}
-                <CuboidCollider args={[0.8, 0.17, 1]} position={[0, 0.5, -0.6]} density={100} />
-                <CuboidCollider args={[1, 0.3, 2.4]} position={[0, 0, 0]} density={200} />
-                <mesh castShadow receiveShadow geometry={vehicleModels.nodes.VehicleBody4.geometry} material={vehicleModels.materials.GridTexture} position={[0, -0.3, -0.7]} />
-                {/* <MeshCollider type="hull">
-                    <mesh castShadow receiveShadow geometry={vehicleModels.nodes.VehicleBody4.geometry} material={vehicleModels.materials.GridTexture} position={[0, -0, 0.3]} />
-                </MeshCollider> */}
+                <CuboidCollider args={[0.78, 0.24, 1.05]} position={[0, 0.58, -0.22]} density={100} />
+                <CuboidCollider args={[0.95, 0.28, 2.65]} position={[0, 0.08, -0.025]} density={200} />
+                <primitive object={crownVicBody} position={[0, -0.23, 0]} />
 
-                {/* Shape cast wheels */}
+                {/* Shape cast wheels (CrownVicWheel hubcap faces +X; rotate right-side -X wheels 180 deg about Y) */}
                 <ShapeCastWheel {...EcctrlVehicle2WheelProps} enable={!paused} steerWheel brakeWheel driveWheel
                     maxBrakeTorque={vehicle2FrontMaxBrakeTorque}
                     position={[vehicle2WheelOffset.x, vehicle2WheelOffset.y, vehicle2WheelOffset.z]} >
-                    <mesh castShadow geometry={vehicleModels.nodes.R05Wheel.geometry} material={vehicleModels.materials.GridTexture} rotation={[0, 0, Math.PI / 2]} />
+                    <primitive object={crownVicWheels[0]} />
                 </ShapeCastWheel>
                 <ShapeCastWheel {...EcctrlVehicle2WheelProps} enable={!paused} steerWheel brakeWheel driveWheel
                     maxBrakeTorque={vehicle2FrontMaxBrakeTorque}
                     position={[-vehicle2WheelOffset.x, vehicle2WheelOffset.y, vehicle2WheelOffset.z]}>
-                    <mesh castShadow geometry={vehicleModels.nodes.R05Wheel.geometry} material={vehicleModels.materials.GridTexture} rotation={[0, 0, Math.PI / 2]} />
+                    <primitive object={crownVicWheels[1]} rotation={[0, Math.PI, 0]} />
                 </ShapeCastWheel>
                 <ShapeCastWheel {...EcctrlVehicle2WheelProps} enable={!paused} brakeWheel driveWheel driveTorqueWeight={2}
                     maxBrakeTorque={vehicle2RearMaxBrakeTorque}
                     position={[vehicle2WheelOffset.x, vehicle2WheelOffset.y, -vehicle2WheelOffset.z]} >
-                    <mesh castShadow geometry={vehicleModels.nodes.R05Wheel.geometry} material={vehicleModels.materials.GridTexture} rotation={[0, 0, Math.PI / 2]} />
+                    <primitive object={crownVicWheels[2]} />
                 </ShapeCastWheel>
                 <ShapeCastWheel {...EcctrlVehicle2WheelProps} enable={!paused} brakeWheel driveWheel driveTorqueWeight={2}
                     maxBrakeTorque={vehicle2RearMaxBrakeTorque}
                     position={[-vehicle2WheelOffset.x, vehicle2WheelOffset.y, -vehicle2WheelOffset.z]} >
-                    <mesh castShadow geometry={vehicleModels.nodes.R05Wheel.geometry} material={vehicleModels.materials.GridTexture} rotation={[0, 0, Math.PI / 2]} />
+                    <primitive object={crownVicWheels[3]} rotation={[0, Math.PI, 0]} />
                 </ShapeCastWheel>
                 {/* Interactive sensor */}
                 <CylinderCollider sensor args={[0.3, 1.5]} mass={0}
@@ -1023,6 +1071,7 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
 }
 
 useGLTF.preload('/vehicles.glb')
+useGLTF.preload('/crown_vic_98.glb')
 
 type GLTFResult = GLTF & {
     nodes: {

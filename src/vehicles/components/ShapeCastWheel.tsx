@@ -569,15 +569,15 @@ const ShapeCastWheel: ForwardRefComponent<ShapeCastWheelProps, THREE.Group> = /*
         const hitDistance = groundDetection === "rayCast" ? rayHit.current?.timeOfImpact : shapeRayHit.current?.time_of_impact
 
         // Detect below objects and compute floating force
-        if (hitCollider && hitDistance != null) {
+        const hitNormal = groundDetection === "rayCast" ? rayHit.current?.normal : shapeRayHit.current?.normal1
+        const upAlignment = hitNormal ? rayHitPointNormal.current.copy(hitNormal).normalize().dot(rayUpAxis.current) : 0
+        if (hitCollider && hitDistance != null && upAlignment > 0.05) {
             suspensionToi.current = groundDetection === "rayCast" ? Math.max(0, hitDistance - rayShapeR) : hitDistance
             // Retrieve ray hit body
             rayHitBody.current = hitCollider.parent()
             // Retrieve raw ray hit point
             if (groundDetection === "rayCast") targetRayHitPoint.current.copy(rayOrigin.current).addScaledVector(rayDirection.current, hitDistance)
             else targetRayHitPoint.current.copy(shapeRayHit.current!.witness1) // actual rayhit point
-            // Retrieve ray hit point normal
-            rayHitPointNormal.current.copy(groundDetection === "rayCast" ? rayHit.current!.normal : shapeRayHit.current!.normal1).normalize()
             // Compute shape center at suspension hit distance
             rayShapeCenter.current.copy(rayOrigin.current).addScaledVector(rayDirection.current, suspensionToi.current)
             // Compute stable center-section hit point
@@ -602,13 +602,14 @@ const ShapeCastWheel: ForwardRefComponent<ShapeCastWheelProps, THREE.Group> = /*
             if (rayHitPointFriction.current !== hitCollider.friction())
                 rayHitPointFriction.current = hitCollider.friction() ?? 0
             // Compute spring and damping force, projected by strut-to-normal alignment so sidewall/roof contacts cannot pogo
-            const upAlignment = Math.max(0, rayHitPointNormal.current.dot(rayUpAxis.current));
             const springForce = springK * Math.max(0, rayLength - suspensionToi.current);
             const dampingForce = dampingC * rayHitPointVelocity.current.dot(rayUpAxis.current);
             // Compute needed floating force
             floatingImpulse.current.copy(rayHitPointNormal.current).multiplyScalar(Math.max(0, springForce - dampingForce) * upAlignment).multiplyScalar(world.timestep);
         } else {
             // Reset contact state when no hit
+            if (groundDetection === "rayCast") rayHit.current = null
+            else shapeRayHit.current = null
             rayHitBody.current = null
             suspensionToi.current = 0
             rayHitPointFriction.current = 0
