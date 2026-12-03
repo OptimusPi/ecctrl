@@ -513,18 +513,15 @@ const EcctrlVehicle: ForwardRefComponent<EcctrlVehicleProps, EcctrlVehicleHandle
 
         // wake up check: only wake up when any wheel has contact and non-zero velocity surface
         if (body.isSleeping()) {
-            let shouldWake = false
             for (const wheel of wheels.values()) {
                 const w = wheel.current
                 if (!w.rayHit) continue
                 if (w.isOnPlatform || Math.abs(w.wheelLinVel) > 1e-4) {
-                    shouldWake = true
-                    break
+                    body.wakeUp()
+                    return
                 }
             }
-
-            if (!shouldWake) return
-            body.wakeUp()
+            return
         }
 
         wheels.forEach((wheel) => {
