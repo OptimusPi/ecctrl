@@ -601,11 +601,12 @@ const ShapeCastWheel: ForwardRefComponent<ShapeCastWheelProps, THREE.Group> = /*
             // Retrieve ray hit point friction
             if (rayHitPointFriction.current !== hitCollider.friction())
                 rayHitPointFriction.current = hitCollider.friction() ?? 0
-            // Compute spring and damping force
+            // Compute spring and damping force, projected by strut-to-normal alignment so sidewall/roof contacts cannot pogo
+            const upAlignment = Math.max(0, rayHitPointNormal.current.dot(rayUpAxis.current));
             const springForce = springK * Math.max(0, rayLength - suspensionToi.current);
             const dampingForce = dampingC * rayHitPointVelocity.current.dot(rayUpAxis.current);
             // Compute needed floating force
-            floatingImpulse.current.copy(rayHitPointNormal.current).multiplyScalar(springForce - dampingForce).multiplyScalar(world.timestep);
+            floatingImpulse.current.copy(rayHitPointNormal.current).multiplyScalar(Math.max(0, springForce - dampingForce) * upAlignment).multiplyScalar(world.timestep);
         } else {
             // Reset contact state when no hit
             rayHitBody.current = null
