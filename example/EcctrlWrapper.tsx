@@ -132,6 +132,7 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
             case "vehicle1":
                 if (vehicle1Ref.current) {
                     console.log(`Exiting Vehicle 1`);
+                    vehicle1Ref.current.resetMovement();
                     computeExitTransform(vehicle1Ref.current, vehicle1Ref.current.bodyXAxis, 1.5);
                     setRespawnPos(playerExitPos.current);
                     setRespawnRot(playerExitRot.current);
@@ -142,6 +143,7 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
             case "vehicle2":
                 if (vehicle2Ref.current) {
                     console.log(`Exiting Vehicle 2`);
+                    vehicle2Ref.current.resetMovement();
                     computeExitTransform(vehicle2Ref.current, vehicle2Ref.current.bodyXAxis, 1.5);
                     setRespawnPos(playerExitPos.current);
                     setRespawnRot(playerExitRot.current);
@@ -152,6 +154,7 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
             case "vehicle3":
                 if (vehicle3Ref.current) {
                     console.log(`Exiting Vehicle 3`);
+                    vehicle3Ref.current.resetMovement();
                     computeExitTransform(vehicle3Ref.current, vehicle3Ref.current.upAxis, 1.5);
                     setRespawnPos(playerExitPos.current);
                     setRespawnRot(playerExitRot.current);
@@ -702,12 +705,13 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
          * Getting all the useful keys from useKeyboardControls
          */
         const keys = getKeys()
+        const currentController = useControlStore.getState().activeController
 
         /**
          * Toggle controller state
          * Player get in/off from vehicles
          */
-        switch (activeController) {
+        switch (currentController) {
             case "ecctrl":
                 if (ecctrlRef.current && ecctrlRef.current.body) {
                     if (ecctrlRef.current.currPos.lengthSq() > 0) {
@@ -808,7 +812,7 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
          * Durning ecctrl character control mode
          * Camera rotation to align with platform rotate direction
          */
-        if (activeController === "ecctrl" && ecctrlRef.current && ecctrlRef.current.isOnPlatform && cameraControlsRef.current && followPlayer) {
+        if (currentController === "ecctrl" && ecctrlRef.current && ecctrlRef.current.isOnPlatform && cameraControlsRef.current && followPlayer) {
             // Get current camera direction projected on character horizontal plane
             state.camera.getWorldDirection(cameraCurrDir.current).projectOnPlane(cameraUp.current).normalize();
             // Apply character turnOnYQuat to get final desired camera direction
@@ -827,11 +831,11 @@ export default function EcctrlWrapper({ paused = false, timeScale = 1 }: EcctrlW
          * Durning vehicle control mode
          * If camera is not in action, camera rotation to align with vehicle body direction
          */
-        if (activeController !== "ecctrl" && cameraControlsRef.current && followPlayer) {
+        if (currentController !== "ecctrl" && cameraControlsRef.current && followPlayer) {
             // Get reference to active vehicle
             let vehicleRef;
-            if (activeController === "vehicle1") vehicleRef = vehicle1Ref;
-            else if (activeController === "vehicle2") vehicleRef = vehicle2Ref;
+            if (currentController === "vehicle1") vehicleRef = vehicle1Ref;
+            else if (currentController === "vehicle2") vehicleRef = vehicle2Ref;
             else vehicleRef = vehicle3Ref;
 
             // Apply camera rotation only if camera is not in action
