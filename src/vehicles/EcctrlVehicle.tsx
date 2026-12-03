@@ -205,11 +205,21 @@ const EcctrlVehicle: ForwardRefComponent<EcctrlVehicleProps, EcctrlVehicleHandle
     const gravityField = useCustomGravity((state) => state.gravityField)
     const applyGravityField = useCustomGravity((state) => state.applyGravityField)
     // const isZeroGravity = useRef<boolean>(false)
-    const upAxis = useRef<THREE.Vector3>(new THREE.Vector3());
+    const upAxis = useRef<THREE.Vector3>(new THREE.Vector3(0, 1, 0));
     const referenceGravity = useRef<THREE.Vector3>(new THREE.Vector3());
     const referenceGravityMag = useRef<number>(0);
-    const referenceGravityDir = useRef<THREE.Vector3>(new THREE.Vector3());
-    const gravityDir = useRef<THREE.Vector3>(new THREE.Vector3());
+    const referenceGravityDir = useRef<THREE.Vector3>(new THREE.Vector3(0, -1, 0));
+    const gravityDir = useRef<THREE.Vector3>(new THREE.Vector3(0, -1, 0));
+    const gravityInitialized = useRef<boolean>(false);
+    if (!gravityInitialized.current) {
+        gravityInitialized.current = true;
+        if (enableCustomGravity) referenceGravity.current.copy(gravityField(referenceGravity.current.set(0, 0, 0)));
+        else referenceGravity.current.set(world.gravity.x, world.gravity.y, world.gravity.z);
+        referenceGravityMag.current = referenceGravity.current.length();
+        if (referenceGravityMag.current > 0) referenceGravityDir.current.copy(referenceGravity.current).divideScalar(referenceGravityMag.current);
+        gravityDir.current.copy(referenceGravityDir.current);
+        upAxis.current.copy(gravityDir.current).negate();
+    }
     const slerpRef = useRef(createSlerpVec3());
 
     /**
