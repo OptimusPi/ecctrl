@@ -644,6 +644,7 @@ const ShapeCastWheel: ForwardRefComponent<ShapeCastWheelProps, THREE.Group> = /*
             movingObjectAngvelToLinvel.current.crossVectors(movingObjectAngularVelocity.current, distanceFromOriginToObjectPoint.current)
             movingObjectVelocity.current.copy(movingObjectLinearVelocity.current).add(movingObjectAngvelToLinvel.current).multiplyScalar(massRatio.current)
             movingObjectVelocityOnPlane.current.copy(movingObjectVelocity.current).projectOnPlane(rayHitPointNormal.current)
+            isOnMovingObject.current = movingObjectLinearVelocity.current.lengthSq() > 1e-8 || movingObjectAngularVelocity.current.lengthSq() > 1e-8
         } else {
             isOnMovingObject.current = false;
             movingObjectVelocity.current.set(0, 0, 0);
@@ -911,6 +912,8 @@ const ShapeCastWheel: ForwardRefComponent<ShapeCastWheelProps, THREE.Group> = /*
      * 
      */
 
+    const wasSleeping = useRef<boolean>(false)
+
     useFrame(() => {
         // Early exit if no vehicle context or wheel not enabled
         if (!vehicleValue || !enable) return
@@ -919,6 +922,48 @@ const ShapeCastWheel: ForwardRefComponent<ShapeCastWheelProps, THREE.Group> = /*
 
         // Early exit if no vehicle body
         if (!vehicleBody) return
+
+        // Skip casts and counter-impulses while the vehicle body is asleep unless physical coupling demands wake
+        if (vehicleBody.isSleeping()) {
+            if (!wasSleeping.current) {
+                wasSleeping.current = true
+                wheelAngVel.current = 0
+                smoothedLngImpulse.current = 0
+                smoothedLatImpulse.current = 0
+                isOnMovingObject.current = false
+                wheelInfo.current.wheelAngVel = 0
+                wheelInfo.current.wheelLinVel = 0
+                wheelInfo.current.isOnPlatform = false
+            }
+
+            const standingBody = rayHitBody.current
+            if (standingBody) {
+                if (!standingBody.isValid()) {
+                    rayHitBody.current = null
+                    wheelInfo.current.rayHitBody = null
+                    vehicleBody.wakeUp()
+                    return
+                }
+                if (followPlatform && (standingBody.bodyType() === 0 || standingBody.bodyType() === 2)) {
+                    const lv = standingBody.linvel()
+                    const av = standingBody.angvel()
+                    if (lv.x * lv.x + lv.y * lv.y + lv.z * lv.z > 1e-8 || av.x * av.x + av.y * av.y + av.z * av.z > 1e-8) {
+                        isOnMovingObject.current = true
+                        wheelInfo.current.isOnPlatform = true
+                        return
+                    }
+                }
+                if (driveWheel && driveDemand.current !== 0 && brakeDemand.current === 0) {
+                    handleUserInput()
+                    solveWheelRotation()
+                    wheelInfo.current.driveTorque = driveTorque.current
+                    wheelInfo.current.wheelAngVel = wheelAngVel.current
+                    wheelInfo.current.wheelLinVel = wheelAngVel.current * rayShapeR
+                }
+            }
+            return
+        }
+        wasSleeping.current = false
 
         // Update vehicle info & wheel info
         updateVehicleInfo(vehicleBody)
