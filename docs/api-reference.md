@@ -197,6 +197,7 @@ Methods:
 | Method | Signature | Description |
 | --- | --- | --- |
 | `setMovement` | `(state: MovementInput) => void` | Partially updates character input. |
+| `resetMovement` | `() => void` | Resets all character movement and joystick inputs to neutral. |
 | `setLockForward` | `(lock: boolean) => void` | Updates `lockForward` at runtime. |
 | `setForwardDir` | `(dir: THREE.Vector3) => void` | Sets custom forward direction when `useCustomForward` is true. |
 
@@ -382,6 +383,7 @@ Methods:
 | Method | Signature | Description |
 | --- | --- | --- |
 | `setMovement` | `(state: VehicleInput) => void` | Partially updates vehicle input. |
+| `resetMovement` | `() => void` | Resets all vehicle movement and joystick inputs to neutral. |
 | `setTarget` | `(pos?: THREE.Vector3, dir?: THREE.Vector3) => void` | Updates position-mode target position and/or heading. |
 | `setGear` | `(gearIndex: number) => void` | Sets manual gear index. Index is clamped to the available gear range. |
 

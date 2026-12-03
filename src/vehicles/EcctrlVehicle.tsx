@@ -272,6 +272,34 @@ const EcctrlVehicle: ForwardRefComponent<EcctrlVehicleProps, EcctrlVehicleHandle
             movementState.current.joystickR!.y = movement.joystickR.y
         }
     }, [])
+    const resetMovement = useCallback(() => {
+        movementState.current.forward = false
+        movementState.current.backward = false
+        movementState.current.steerLeft = false
+        movementState.current.steerRight = false
+        movementState.current.brake = false
+        movementState.current.throttleUp = false
+        movementState.current.throttleDown = false
+        movementState.current.yawLeft = false
+        movementState.current.yawRight = false
+        movementState.current.pitchForward = false
+        movementState.current.pitchBackward = false
+        movementState.current.rollLeft = false
+        movementState.current.rollRight = false
+        movementState.current.joystickL!.x = 0
+        movementState.current.joystickL!.y = 0
+        movementState.current.joystickR!.x = 0
+        movementState.current.joystickR!.y = 0
+        wheelsInfo.current.forEach((wheel) => {
+            wheel.current.setDriveDemand?.(0)
+            wheel.current.setBrakeDemand?.(0)
+            wheel.current.setSteerDemand?.(0)
+        })
+        propellersInfo.current.forEach((propeller) => {
+            propeller.current.finalThrottle = 0
+            propeller.current.setThrottle?.(0)
+        })
+    }, [])
     const setTarget = useCallback((pos?: THREE.Vector3, dir?: THREE.Vector3) => {
         if (pos) targetPosition.current.copy(pos)
         if (dir) targetHeading.current.copy(dir)
@@ -371,9 +399,10 @@ const EcctrlVehicle: ForwardRefComponent<EcctrlVehicleProps, EcctrlVehicleHandle
         get driveRatio() { return driveRatio.current },
         get engineRPM() { return engineRPM.current },
         setMovement,
+        resetMovement,
         setTarget,
         setGear,
-    }), [setGear, setMovement, setTarget]);
+    }), [resetMovement, setGear, setMovement, setTarget]);
 
     /**
      * 
@@ -962,6 +991,7 @@ export interface EcctrlVehicleHandle {
     readonly driveRatio: number
     readonly engineRPM: number
     setMovement: (state: VehicleInput) => void
+    resetMovement: () => void
     setTarget: (pos?: THREE.Vector3, dir?: THREE.Vector3) => void
     setGear: (gearIndex: number) => void
 }
